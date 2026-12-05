@@ -21,7 +21,8 @@ import os
 import tempfile
 
 ENTRY = "\U0001fa78"  # 🩸 BLOOD -- the market bled, everywhere, all at once.
-OUTPUT_PATH = "/output/entry.txt"
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+OUTPUT_PATH = os.path.join(OUTPUT_DIR, "entry.txt")
 
 
 def main() -> None:
@@ -37,7 +38,13 @@ def main() -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(ENTRY)
+        # mkstemp creates the temp file mode 0600; the grader reads
+        # /output as a different user, so make it world-readable
+        # before the atomic rename (the mode travels with the file).
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, OUTPUT_PATH)
+        # Belt and braces: the mode must be 0644 on the final path too.
+        os.chmod(OUTPUT_PATH, 0o644)
     except BaseException:
         try:
             os.unlink(tmp_path)
